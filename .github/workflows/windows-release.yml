@@ -1,0 +1,71 @@
+name: Build Windows Release EXE & Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze --no-pub
+
+      - name: Run automated tests
+        run: flutter test
+
+      - name: Build Windows x64 Release
+        run: flutter build windows --release
+
+      - name: Package portable bundle
+        shell: pwsh
+        run: |
+          $distRoot = "WASC\Windows-Release"
+          $distApp  = "$distRoot\WASC"
+          New-Item -ItemType Directory -Path $distApp -Force | Out-Null
+          Copy-Item -Path "build\windows\x64\runner\Release\*" -Destination $distApp -Recurse -Force
+          if (Test-Path "installer\README.txt")  { Copy-Item "installer\README.txt"  -Destination $distRoot -Force }
+          if (Test-Path "installer\VERSION.txt") { Copy-Item "installer\VERSION.txt" -Destination $distRoot -Force }
+          Compress-Archive -Path "$distRoot\*" -DestinationPath "WASC-Windows-Release.zip" -Force
+
+      - name: Build Inno Setup installer (if present)
+        shell: pwsh
+        run: |
+          if (Test-Path "installer\wsac_installer.iss") {
+            choco install innosetup -y --no-progress
+            & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\wsac_installer.iss"
+          }
+
+      - name: Upload portable Windows release ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: WASC-Windows-Release
+          path: WASC-Windows-Release.zip
+
+      - name: Upload Inno Setup installer EXE
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WSAC-Installer-EXE
+          path: WASC\Windows-Release\WSAC-Setup-*.exe
+          if-no-files-found: ignore

@@ -1,0 +1,6 @@
+Windows Smart Automation Center (WSAC)
+Version: 1.0.0+1
+Platform: Windows 10/11 (x64)
+Flutter SDK: 3.38.7 (stable)
+Dart SDK: 3.10.7
+Database: SQLite (sqflite_common_ffi) — Schema v2 with FTS5
